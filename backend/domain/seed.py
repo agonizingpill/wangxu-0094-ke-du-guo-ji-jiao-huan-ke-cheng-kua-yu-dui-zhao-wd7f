@@ -15,6 +15,14 @@ COURSES = [
     ("EN-311", "Hydrology simulation", "Seasonal run-off analysis.", "en", 6, "spring", "Westmere", True),
     ("FR-312", "Modélisation en hydrologie", "European catchment design.", "fr", 6, "autumn", "Hauterive", False),
     ("EN-240", "Land surveying", "Practice with elevation and positioning.", "en", 5, "autumn", "Westmere", True),
+    ("EN-109", "Hydrology catchment lab", "Field sampling and run-off measurement.", "en", 3, "autumn", "Westmere", True),
+    ("EN-330", "Hydrology simulation and land surveying", "Catchment modelling with elevation practice.", "en", 6, "autumn", "Westmere", True),
+    ("EN-331", "Hydrology simulation field school", "Integrated catchment modelling residency.", "en", 7, "autumn", "Westmere", True),
+    ("FR-240", "Hydrologie et arpentage", "Bassin versant et relevés de terrain.", "fr", 6, "autumn", "Hauterive", True),
+]
+BRIEFS = [
+    ("EX-27", "流域水文", "水文 模拟", "zh", "autumn", 5),
+    ("EX-31", "流域综合实践", "水文 模拟 地形测绘", "zh", "autumn", 8),
 ]
 
 
@@ -32,7 +40,8 @@ def seed(conn):
             "INSERT INTO partner_course VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
             COURSES,
         )
-    conn.execute(
-        "INSERT INTO equivalency_request(reference,home_course,search_text,locale,semester,minimum_credits) "
-        "VALUES ('EX-27','流域水文','水文 模拟','zh','autumn',5) ON CONFLICT DO NOTHING"
-    )
+        cursor.executemany(
+            "INSERT INTO equivalency_request(reference,home_course,search_text,locale,semester,minimum_credits) "
+            "VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+            BRIEFS,
+        )

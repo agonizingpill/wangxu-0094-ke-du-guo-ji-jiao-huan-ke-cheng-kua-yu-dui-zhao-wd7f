@@ -1,6 +1,6 @@
 from core.errors import DomainError
 
-FIELDS = "id,reference,home_course,search_text,locale,semester,minimum_credits,state,comparison_job,selected_course"
+FIELDS = "id,reference,home_course,search_text,locale,semester,minimum_credits,state,comparison_job,selected_course,concepts"
 
 
 def open_brief(conn, data):

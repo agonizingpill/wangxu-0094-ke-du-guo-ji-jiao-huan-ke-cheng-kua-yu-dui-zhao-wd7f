@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from core.access import allow
 from core.db import transaction
 from core.jobs import enqueue
 from domain import briefs, catalog, glossary, match_sheet, submission
-from domain.contracts import AliasDraft, SearchBrief, Submission
+from domain.contracts import AliasDraft, ClosureDraft, GroupSubmission, SearchBrief, Submission
 
 router = APIRouter(tags=["Exchange equivalency"])
 
@@ -33,6 +33,18 @@ def accept_alias(alias_id: int, _user=Depends(allow("admin"))):
         return glossary.approve(conn, alias_id)
 
 
+@router.get("/closures")
+def closures(_user=Depends(allow())):
+    with transaction() as conn:
+        return match_sheet.list_closures(conn)
+
+
+@router.post("/closures", status_code=201)
+def register_closure(body: ClosureDraft, request: Request, _user=Depends(allow("admin"))):
+    with transaction() as conn:
+        return match_sheet.register_closure(conn, body.course_code, body.reason, request.state.actor)
+
+
 @router.get("/equivalencies")
 def requests(_user=Depends(allow())):
     with transaction() as conn:
@@ -49,7 +61,11 @@ def request(body: SearchBrief, _user=Depends(allow("operator", "admin"))):
 def detail(reference: str, _user=Depends(allow())):
     with transaction() as conn:
         row = briefs.find(conn, reference)
-        return {"brief": row, "courses": match_sheet.for_review(conn, row["id"])}
+        return {
+            "brief": row,
+            "courses": match_sheet.for_review(conn, row["id"]),
+            "plan": match_sheet.plan_sheet(conn, row["id"]),
+        }
 
 
 @router.post("/equivalencies/{reference}/compare", status_code=202)
@@ -66,3 +82,9 @@ def compare(reference: str, _user=Depends(allow("operator", "admin"))):
 def submit(reference: str, body: Submission, _user=Depends(allow("admin"))):
     with transaction() as conn:
         return submission.submit(conn, reference, body.course_code)
+
+
+@router.post("/equivalencies/{reference}/submit-group")
+def submit_group(reference: str, body: GroupSubmission, _user=Depends(allow("admin"))):
+    with transaction() as conn:
+        return submission.submit_group(conn, reference, body.course_codes)

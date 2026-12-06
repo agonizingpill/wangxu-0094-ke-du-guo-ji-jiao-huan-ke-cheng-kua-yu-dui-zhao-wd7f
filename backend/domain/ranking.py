@@ -5,7 +5,8 @@ from domain.catalog import exclusions
 from domain.lexical import matched_concepts, occurs, units
 
 
-def score(brief, courses, approved_aliases):
+def evaluate(brief, courses, approved_aliases):
+    """Score every course and expose which glossary concepts each one hits."""
     source_aliases = [entry for entry in approved_aliases if entry["locale"] == brief["locale"]]
     concepts = matched_concepts(brief["search_text"], source_aliases)
     by_locale = defaultdict(list)
@@ -13,7 +14,7 @@ def score(brief, courses, approved_aliases):
         if alias["concept"] in concepts:
             by_locale[alias["locale"]].append((alias["concept"], alias["phrase"], units(alias["phrase"])))
 
-    matches = []
+    rows = []
     for course in courses:
         title, overview = units(course["title"]), units(course["overview"])
         evidence = {}
@@ -32,11 +33,33 @@ def score(brief, courses, approved_aliases):
                 evidence["literal"] = {
                     "source": brief["search_text"], "field": "title", "weight": 1,
                 }
-        if evidence:
-            denominator = 3 * max(len(concepts), 1)
-            relevance = Decimal(sum(x["weight"] for x in evidence.values())) / Decimal(denominator)
-            matches.append({
-                "course_code": course["code"], "score": relevance.quantize(Decimal("0.001")),
-                "evidence": evidence, "exclusions": exclusions(course, brief),
-            })
+        rows.append({
+            "course": course,
+            "evidence": evidence,
+            "concepts": sorted(code for code in evidence if code != "literal"),
+            "exclusions": exclusions(course, brief),
+        })
+    return concepts, rows
+
+
+def matches_from_rows(concepts, rows):
+    denominator = 3 * max(len(concepts), 1)
+    matches = []
+    for row in rows:
+        if not row["evidence"]:
+            continue
+        relevance = Decimal(
+            sum(item["weight"] for item in row["evidence"].values())
+        ) / Decimal(denominator)
+        matches.append({
+            "course_code": row["course"]["code"],
+            "score": relevance.quantize(Decimal("0.001")),
+            "evidence": row["evidence"],
+            "exclusions": row["exclusions"],
+        })
     return sorted(matches, key=lambda row: (bool(row["exclusions"]), -row["score"], row["course_code"]))
+
+
+def score(brief, courses, approved_aliases):
+    concepts, rows = evaluate(brief, courses, approved_aliases)
+    return matches_from_rows(concepts, rows)
